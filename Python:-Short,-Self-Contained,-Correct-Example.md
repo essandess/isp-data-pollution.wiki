@@ -31,6 +31,14 @@ driver.get('http://www.google.com/search?q=fubar&safe=active')
 for link in [ div.find_element_by_tag_name('a').get_attribute('href') for div in driver.find_elements_by_css_selector('div.g') if div.find_element_by_tag_name('a').get_attribute('href') is not None ]:
     print(link)
 
+# clear cookies and memory
+try:
+    driver.delete_all_cookies()
+    driver.execute_script('window.localStorage.clear();')
+    driver.execute_script('window.sessionStorage.clear();')
+except Exception as e:
+    print(e)
+
 # clean up
 try:
     driver.close()
