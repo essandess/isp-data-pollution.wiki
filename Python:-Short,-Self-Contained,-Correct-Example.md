@@ -2,33 +2,53 @@ Please test your python install environment with this basic example. If this doe
 
 ```python
 # module dependencies
-import signal
+import psutil, signal
 from selenium import webdriver
-from selenium.webdriver.common.desired_capabilities import DesiredCapabilities
+import fake_useragent as fake_ua
 
-user_agent = 'Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko'
+ua = fake_ua.UserAgent()
+proxy_addr = '127.0.0.1:8180'
 
-# phantomjs configuration
-dcap = dict(DesiredCapabilities.PHANTOMJS)
-dcap['phantomjs.page.settings.userAgent'] = ( user_agent )
-dcap['phantomjs.page.settings.loadImages'] = ( 'false' )
-dcap['phantomjs.page.settings.clearMemoryCaches'] = ('true')
-dcap['phantomjs.page.settings.resourceTimeout'] = ( 20*1000 )
-dcap['acceptSslCerts'] = ( True )
-dcap['applicationCacheEnabled'] = ( False )
-dcap['handlesAlerts'] = ( False )
-dcap['phantomjs.page.customHeaders'] = ( { 'Connection': 'keep-alive', 'Accept-Encoding': 'gzip, deflate, sdch' } )
+chrome_options = webdriver.ChromeOptions()
 
-# phantomjs driver
-driver = webdriver.PhantomJS(desired_capabilities=dcap,service_args=['--disk-cache=false','--ignore-ssl-errors=false','--ssl-protocol=TLSv1.2'])
+chrome_options.add_argument('headless')
+# https://stackoverflow.com/questions/49565042/way-to-change-google-chrome-user-agent-in-selenium
+chrome_options.add_argument(f"user-agent={ua.random}")
+chrome_options.add_argument("window-size=1296,1018")
+# Disable image downloads; see https://stackoverflow.com/questions/18657976/disable-images-in-selenium-google-chromedriver
+chrome_options.add_argument('blink-settings=imagesEnabled=false')
+chrome_options.add_argument('mute-audio')
+if False:
+    # apparently headless Chrome doesn't set preferences
+    chrome_options.add_experimental_option("prefs", {"acceptInsecureCerts": True})
+# chrome_options.add_argument("--proxy-server={}".format(proxy_addr))
+# chrome_options.binary_location=chrome_executable
 
-print("{} version is {}, {} version is {}".format(driver.capabilities["browserName"],driver.capabilities["version"],driver.capabilities["driverName"],driver.capabilities["driverVersion"]))
+print(dict(chrome_options.to_capabilities()))
+
+driver = webdriver.Chrome(chrome_options=chrome_options)
+
+if True:
+    if False:
+        url_get = 'https://amazon.com'
+    elif False:
+        url_get = 'https://check.torproject.org'
+    else:
+        url_get = 'http://whatsmyuseragent.org'
+    driver.get(url_get)
+    driver.implicitly_wait(10)
+    driver.get_screenshot_as_file('main-page.png')
+
+print("{} version is {}, chromedriver version is {}".format(driver.capabilities["browserName"], driver.capabilities["version"],
+                                                  driver.capabilities["chrome"]["chromedriverVersion"]))
 
 # GET
 driver.get('http://www.google.com/search?q=fubar&safe=active')
 
 # print page links
-for link in [ div.find_element_by_tag_name('a').get_attribute('href') for div in driver.find_elements_by_css_selector('div.g') if div.find_element_by_tag_name('a').get_attribute('href') is not None ]:
+for link in [div.find_element_by_tag_name('a').get_attribute('href') for div in
+             driver.find_elements_by_css_selector('div.g') if
+             div.find_element_by_tag_name('a').get_attribute('href') is not None]:
     print(link)
 
 # clear cookies and memory
@@ -39,12 +59,15 @@ try:
 except Exception as e:
     print(e)
 
-# clean up
-try:
-    driver.close()
-except Exception as e:
-    print(e)
-driver.service.process.send_signal(signal.SIGTERM)
-driver.quit()
-del driver
+if True:
+    # clean up
+    pid = driver.service.process.pid
+    try:
+        driver.close()
+        driver.quit()
+    except Exception as e:
+        print(e)
+    for c in psutil.Process(pid): c.send_signal(signal.SIGTERM)
+    driver.service.process.send_signal(signal.SIGTERM)
+    del driver
 ```
